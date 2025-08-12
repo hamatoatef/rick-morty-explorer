@@ -1,103 +1,173 @@
-import Image from "next/image";
+"use client";
+import { useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { getCharacters } from "@/lib/api";
+import CharacterCard from "@/components/CharacterCard";
+import Header from "@/components/Header";
+import FilterBar, { FilterOptions } from "@/components/FilterBar";
+import useFavorites from "@/hooks/useFavorites";
+import useInfiniteScroll from "@/hooks/useInfiniteScroll";
+import { filterAndSortCharacters, getFilteredCharacterCount } from "@/lib/filterUtils";
+import { Character } from "@/types/character";
 
-export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+export default function CharactersPage() {
+  const { favorites, toggleFavorite, isPending } = useFavorites();
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const [filters, setFilters] = useState<FilterOptions>({
+    name: '',
+    status: '',
+    gender: '',
+    sortOrder: 'asc',
+    showFavorites: false,
+  });
+
+  const {
+    data,
+    isLoading,
+    isError,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    refetch
+  } = useInfiniteQuery({
+    queryKey: ["characters"],
+    queryFn: ({ pageParam = 1 }) => getCharacters({ page: pageParam }),
+    getNextPageParam: (lastPage) => {
+      if (lastPage.info.next) {
+        const url = new URL(lastPage.info.next);
+        const page = url.searchParams.get("page");
+        return page ? parseInt(page) : undefined;
+      }
+      return undefined;
+    },
+    initialPageParam: 1,
+  });
+
+  // Enable automatic infinite scroll
+  useInfiniteScroll({
+    hasNextPage: !!hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  });
+
+  // Get all characters and apply filters
+  const allCharacters = data?.pages.flatMap(page => page.results) || [];
+  const filteredCharacters = filterAndSortCharacters(allCharacters, filters, favorites);
+  const filteredCount = getFilteredCharacterCount(allCharacters, filters, favorites);
+
+  if (isLoading) return (
+    <div className="min-h-screen bg-white dark:bg-gray-900">
+      <Header />
+      <div className="flex justify-center items-center min-h-[50vh]">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-10 w-10 border-4 border-blue-500 border-t-transparent mx-auto mb-3"></div>
+          <p className="text-lg text-gray-900 dark:text-white font-medium">Loading characters...</p>
         </div>
+      </div>
+    </div>
+  );
+
+  if (isError) return (
+    <div className="min-h-screen bg-white dark:bg-gray-900">
+      <Header />
+      <div className="flex justify-center items-center min-h-[50vh]">
+        <div className="text-center">
+          <div className="text-red-500 text-5xl mb-3">⚠️</div>
+          <p className="text-lg text-gray-900 dark:text-white font-medium mb-4">Failed to load characters</p>
+          <button 
+            onClick={() => refetch()} 
+            className="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2.5 px-5 rounded-lg transition-colors duration-200 shadow-lg hover:shadow-xl"
+          >
+            Try Again
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-white dark:bg-gray-900">
+      <Header />
+      <main className="max-w-7xl mx-auto px-6 py-6">
+        {/* Filter Bar */}
+        <FilterBar 
+          filters={filters} 
+          onFiltersChange={setFilters} 
+          favoritesCount={favorites.length}
+        />
+        
+        {/* Results Count */}
+        <div className="mb-4">
+          <p className="text-sm text-gray-600 dark:text-gray-400 font-medium">
+            {filters.showFavorites 
+              ? `Showing ${filteredCount} of ${favorites.length} favorite characters`
+              : `Showing ${filteredCount} of ${allCharacters.length} characters`
+            }
+            {filters.name || filters.status || filters.gender ? ' (filtered)' : ''}
+          </p>
+        </div>
+
+        {/* Characters Grid */}
+        {filteredCharacters.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {filteredCharacters.map((char: Character) => (
+        <CharacterCard
+          key={char.id}
+          character={char}
+          onToggleFavorite={toggleFavorite}
+          isFavorite={favorites.includes(char.id)}
+                isPending={isPending(char.id)}
+        />
+      ))}
+          </div>
+        ) : (
+          <div className="text-center py-10">
+            <div className="text-5xl mb-3">
+              {filters.showFavorites ? "💔" : "🔍"}
+            </div>
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+              {filters.showFavorites ? "No favorite characters found" : "No characters found"}
+            </h3>
+            <p className="text-gray-600 dark:text-gray-400 mb-4">
+              {filters.showFavorites 
+                ? "Start adding characters to your favorites to see them here!"
+                : "Try adjusting your filters or search terms"
+              }
+            </p>
+            <button
+              onClick={() => setFilters({
+                name: '',
+                status: '',
+                gender: '',
+                sortOrder: 'asc',
+                showFavorites: false,
+              })}
+              className="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200"
+            >
+              Clear Filters
+            </button>
+          </div>
+        )}
+        
+        {/* Loading More Indicator */}
+        {isFetchingNextPage && (
+          <div className="flex justify-center mt-8 pb-6">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-4 border-blue-500 border-t-transparent mx-auto mb-3"></div>
+              <p className="text-sm text-gray-600 dark:text-gray-400 font-medium">Loading more characters...</p>
+            </div>
+          </div>
+        )}
+        
+        {/* End of Results */}
+        {!hasNextPage && allCharacters.length > 0 && filteredCharacters.length > 0 && (
+          <div className="text-center mt-8 pb-6">
+            <div className="text-3xl mb-3">🌌</div>
+            <p className="text-gray-600 dark:text-gray-400 text-lg font-medium">You&apos;ve reached the end of the multiverse!</p>
+            <p className="text-gray-500 dark:text-gray-500 text-sm mt-1">All {allCharacters.length} characters loaded</p>
+          </div>
+        )}
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
   );
 }

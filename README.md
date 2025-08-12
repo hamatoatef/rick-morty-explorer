@@ -1,36 +1,119 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Rick & Morty Explorer
 
-## Getting Started
+A performant, next application with infinite scrolling, favorites, and filtering capabilities — built with modern best practices and room for future improvements.
 
-First, run the development server:
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+---
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 🚀 How to Run
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+2. **Start the development server:**
+   ```bash
+   npm run dev
+   ```
 
-## Learn More
+3. **Open in browser:**  
+   Visit [http://localhost:3000](http://localhost:3000)
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 🚀 Features
 
-## Deploy on Vercel
+- **Character List & Search**  
+  Browse a paginated list of characters and search by name.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **Detail Page**  
+  View character details, fetched dynamically with **code splitting** for performance.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Favorite Toggle (Optimistic UI)**  
+  Instantly toggle favorites without waiting for the server, then sync in the background.
+
+- **Responsive UI**  
+  Works seamlessly on desktop and mobile devices.
+
+- **E2E Smoke Test**  
+  Automated **happy path** test using Playwright or Cypress to ensure the core flow works after each deployment.
+
+
+## 📂 Project Structure
+
+src/
+├── components/ # Reusable UI components
+├── pages/ # Page components (List, Detail)
+├── hooks/ # Custom React hooks
+├── services/ # API calls
+├── tests/ # E2E and unit tests
+└── App.jsx # Root component
+
+## 🏗️ Architecture & Trade-offs
+
+### **URL as Source of Truth**
+- **Goal:** Keep filters, search, sort, and pagination in the URL for deep linking and easy navigation.
+- **Current:** State is stored in React (`useState`), which is faster to implement but loses state on direct URL visits or page reloads.
+- **Next Step:** Move state to URL query params using `useRouter` and `useSearchParams`.
+
+---
+
+### **Infinite Scroll & Data Fetching**
+- Uses **React Query’s** `useInfiniteQuery` with a custom infinite scroll hook.
+- **Trade-off:** Great performance, but scroll position isn’t restored perfectly on back/forward navigation.
+- **Next Step:** Store scroll position in `sessionStorage` or use a dedicated library.
+
+---
+
+### **Abort on Change**
+- **Goal:** Cancel outdated requests if filters change quickly.
+- **Current:** API client doesn’t support aborting.
+- **Next Step:** Pass `AbortSignal` to fetch calls.
+
+---
+
+### **Empty States**
+- Displays clear messages and helpful actions for:
+  - No search results
+  - Empty favorites list
+
+---
+
+### **Favorites**
+- Stored locally in browser storage for **instant UI updates**.
+
+---
+
+## 🚀 Future Improvements
+
+1. **Sync state to URL**  
+   Enable filter/search/sort state persistence across reloads.
+2. **Scroll position restore**  
+   Smoothly restore scroll state on back/forward navigation.
+3. **Abortable fetches**  
+   Prevent race conditions when switching filters rapidly.
+4. **Accessibility**  
+   Add focus management and keyboard navigation.
+5. **Error handling & loading states**  
+   Better skeletons and fallback UI for improved perceived performance.
+
+---
+
+## 📚 Tech Stack
+
+- Next.js (App Router)
+- React Query
+- Tailwind CSS
+- TypeScript
+
+---
+
+## 📝 Notes
+
+- All filtering and sorting is done client-side after fetching paginated data.
+- Favorites are stored locally; not synced across devices.
+- The code is modular and easy to extend for new filters or features.
+
+---
